@@ -48,6 +48,14 @@ namespace Stockfish {
 
 namespace NN = Eval::NNUE;
 
+#ifdef NET_KIND
+static const std::string NetOption  = "EvalFile";
+static const std::string DefaultNet = NN::net_option_default();
+#else
+static const std::string NetOption  = "EvalFile";
+static const std::string DefaultNet = EvalFileDefaultName;
+#endif
+
 int MaxThreads = std::max(1024, 4 * int(get_hardware_concurrency()));
 
 // The default configuration will attempt to group L3 domains up to 32 threads.
@@ -138,10 +146,14 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
     options.add("SyzygyProbeLimit", Option(7, 0, 7));
 
     options.add(  //
-      "EvalFile", Option(EvalFileDefaultName, [this](const Option& o) {
+      NetOption, Option(DefaultNet.c_str(), [this](const Option& o) {
           load_network(path_from_utf8(std::string(o)));
           return std::nullopt;
       }));
+
+#ifdef NET_KIND
+    NN::add_options(options);
+#endif
 
     resize_threads();
     dirty = false;
@@ -266,7 +278,7 @@ void Engine::set_ponderhit(bool b) { threads.main_manager()->ponder = b; }
 // network related
 
 void Engine::verify_network() const {
-    const auto file = path_from_utf8(std::string(options["EvalFile"]));
+    const auto file = path_from_utf8(std::string(options[NetOption]));
     network->verify(onVerifyNetwork, networkFile, file);
 
     auto statuses = network.get_status_and_errors();

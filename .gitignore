@@ -21,3 +21,7 @@ tsan.supp
 __pycache__/
 tests/syzygy
 tests/bench_tmp.epd
+
+# Graph nets, see src/gnn/README.md
+src/*.net
+src/*.net.part

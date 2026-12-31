@@ -908,7 +908,14 @@ void Position::do_move(Move m, bool givesCheck, Dirties& dirties, const SharedHi
     st->repWindow = std::min(st->repWindow + 1, MAX_HIST - 1);
 
     auto& dpps = dirties.dirtyPawnPairs;
-    auto& dts  = dirties.dirtyThreats;
+#ifdef NET_KIND
+    // The net does not use the threats: &dts is a null pointer, so no lists are made
+    struct {
+        constexpr DirtyThreats* operator&() const { return nullptr; }
+    } dts;
+#else
+    auto& dts = dirties.dirtyThreats;
+#endif
     auto& dp   = dirties.dirtyPiece;
 
     dpps.before[WHITE] = pieces(WHITE, PAWN);

@@ -99,6 +99,26 @@ OBJS = $(notdir $(SRCS:.cpp=.o))
 
 SOURCE_DIRS = syzygy nnue nnue/features
 
+### The evaluation: a graph net, NET=pairnet19 or NET=pairnet19w (see gnn/README.md), or NET=nnue for Stockfish's own net
+NET ?= pairnet19
+ifneq ($(NET),nnue)
+	SRCS := $(filter-out nnue/%,$(SRCS)) gnn/network.cpp gnn/kernels/api.cpp
+	HEADERS += gnn/network.h $(wildcard gnn/kernels/*.h)
+	SOURCE_DIRS := gnn gnn/kernels $(SOURCE_DIRS)
+	NET_KIND_pairnet19 = 518
+	NET_FILE_pairnet19 = pairnet19-8e0df90ec362.net
+	NET_KIND_pairnet19w = 528
+	NET_FILE_pairnet19w = pairnet19w-94e49c9e174b.net
+	NET_DEFAULT := $(NET_FILE_$(NET))
+	ifeq ($(NET_DEFAULT),)
+        $(error Unknown net NET=$(NET). Choose pairnet19, pairnet19w or nnue)
+	endif
+	# Faster products of bytes on newer ARM processors, only in a build for the computer itself
+	ifneq ($(filter native,$(or $(ARCH),native)),)
+		export NET_I8MM := $(shell grep -qw i8mm /proc/cpuinfo 2>/dev/null && echo yes)
+	endif
+endif
+
 ### ==========================================================================
 ### Section 2. High-level Configuration
 ### ==========================================================================
@@ -974,6 +994,34 @@ ifeq ($(optimize), yes)
 	endif
 endif
 
+### 3.12 The graph net. Its kernels are C++20 and compiled by Clang, also in builds with another compiler: GCC makes them slower.
+### Without Clang the compiler of the build does it, with the same scores
+ifneq ($(NET),nnue)
+	CXXFLAGS += -DNET_KIND=$(NET_KIND_$(NET)) -DNET_NAME='"$(NET)"' -DNET_DEFAULT='"$(NET_DEFAULT)"'
+	ifeq ($(target_windows)-$(comp),yes-clang)
+		# Else Windows places the variables of a thread at any multiple of 16 bytes, and the kernels need 64
+		CXXFLAGS += -femulated-tls
+	endif
+	NET_CXX = $(CXX)
+	NET_CXXFLAGS = $(CXXFLAGS)
+	ifneq ($(comp),clang)
+		NET_CXX := $(or $(NETCXX),$(if $(shell command -v clang++ 2>/dev/null),clang++),$(CXX))
+		NET_CXXFLAGS = -O3 -fno-exceptions $(filter -m% -D%,$(CXXFLAGS)) $(if $(target_windows),-femulated-tls)
+	endif
+	NET_CXXFLAGS += -std=c++20 -w
+	ifeq ($(arch),x86_64)
+		NET_CXXFLAGS += -mlzcnt
+	else ifeq ($(dotprod)-$(NET_I8MM),yes-yes)
+		NET_CXXFLAGS += -march=armv8.2-a+dotprod+i8mm
+	endif
+	ifneq ($(filter yes,$(vnni512) $(avx512icl)),)
+		NET_CXXFLAGS += -mavx512cd
+	else ifeq ($(avx512),yes)
+		# AVX-512 without VNNI: the AVX2 kernels
+		NET_CXXFLAGS += -mno-avx512f
+	endif
+endif
+
 ### ==========================================================================
 ### Section 4. Public Targets
 ### ==========================================================================
@@ -1205,7 +1253,11 @@ universalclean:
 
 # evaluation network (nnue)
 net:
+ifeq ($(NET),nnue)
 	@"$(SHELL)" ../scripts/net.sh
+else
+	@"$(SHELL)" ../scripts/gnn_net.sh $(NET_DEFAULT)
+endif
 
 format:
 	$(CLANG-FORMAT) -i $(SRCS) $(OTHER_SRCS) $(HEADERS) -style=file
@@ -1389,7 +1441,7 @@ $(TEMP_DIR):
 	@mkdir -p $@
 
 source_file = $(or $(firstword $(wildcard $*.cpp $(addsuffix /$*.cpp,$(SOURCE_DIRS)))),$*.cpp)
-compile_cmd = $(strip $(CXX) $(CPPFLAGS) $(CXXFLAGS) $(git_metadata)) $(1) -c -o $@ $(source_file)
+compile_cmd = $(strip $(if $(filter api.o,$@),$(NET_CXX) $(CPPFLAGS) $(NET_CXXFLAGS),$(CXX) $(CPPFLAGS) $(CXXFLAGS)) $(git_metadata)) $(1) -c -o $@ $(source_file)
 
 misc.o: git_metadata := $(if $(GIT_SHA),-DGIT_SHA=$(GIT_SHA)) $(if $(GIT_DATE),-DGIT_DATE=$(GIT_DATE)) $(if $(GIT_DIFFINDEX),-DGIT_DIFFINDEX=$(GIT_DIFFINDEX))
 misc.o: compile_date := $(COMPILER_DATE)
@@ -1406,7 +1458,7 @@ endif
 ifeq ($(UNIVERSAL_BUILD),false)
   ifneq ($(UNIVERSAL_SLICE),true)
     network_file = $(if $(filter -DNNUE_EMBEDDING_OFF -DNNUE_EMBEDDING_OFF=%,$(CPPFLAGS) $(CXXFLAGS)),,$(shell sed -n 's/^$(pound)define EvalFileDefaultName "\(nn-[0-9a-f]*\.nnue\)".*/\1/p' evaluate.h))
-network.o nnue/network.o: $$(wildcard $$(network_file))
+network.o nnue/network.o: $$(wildcard $$(network_file)) $(wildcard $(NET_DEFAULT))
   endif
 endif
 

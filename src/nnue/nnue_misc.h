@@ -19,6 +19,10 @@
 #ifndef NNUE_MISC_H_INCLUDED
 #define NNUE_MISC_H_INCLUDED
 
+#ifdef NET_KIND
+    #include "../gnn/network.h"  // another net takes the place of NNUE
+#else
+
 #include <string>
 #include <string_view>
 #include <optional>
@@ -56,5 +60,7 @@ std::string trace(Position& pos, const Network& network, AccumulatorCaches& cach
 
 }  // namespace Stockfish::Eval::NNUE
 }  // namespace Stockfish
+
+#endif  // NET_KIND
 
 #endif  // #ifndef NNUE_MISC_H_INCLUDED

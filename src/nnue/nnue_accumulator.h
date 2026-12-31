@@ -21,6 +21,10 @@
 #ifndef NNUE_ACCUMULATOR_H_INCLUDED
 #define NNUE_ACCUMULATOR_H_INCLUDED
 
+#ifdef NET_KIND
+    #include "../gnn/network.h"  // another net takes the place of NNUE
+#else
+
 #include <array>
 #include <cstddef>
 #include <cstring>
@@ -165,5 +169,7 @@ class AccumulatorStack {
 };
 
 }  // namespace Stockfish::Eval::NNUE
+
+#endif  // NET_KIND
 
 #endif  // NNUE_ACCUMULATOR_H_INCLUDED

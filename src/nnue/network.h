@@ -19,6 +19,10 @@
 #ifndef NETWORK_H_INCLUDED
 #define NETWORK_H_INCLUDED
 
+#ifdef NET_KIND
+    #include "../gnn/network.h"  // another net takes the place of NNUE
+#else
+
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -131,5 +135,7 @@ struct std::hash<Stockfish::Eval::NNUE::Network> {
         return network.get_content_hash();
     }
 };
+
+#endif  // NET_KIND
 
 #endif
