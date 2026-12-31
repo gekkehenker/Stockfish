@@ -100,7 +100,7 @@ OBJS = $(notdir $(SRCS:.cpp=.o))
 SOURCE_DIRS = syzygy nnue nnue/features
 
 ### The evaluation: a graph net, NET=pairnet19 or NET=pairnet19w (see gnn/README.md), or NET=nnue for Stockfish's own net
-NET ?= pairnet19
+NET ?= pairnet19w
 ifneq ($(NET),nnue)
 	SRCS := $(filter-out nnue/%,$(SRCS)) gnn/network.cpp gnn/kernels/api.cpp
 	HEADERS += gnn/network.h $(wildcard gnn/kernels/*.h)
