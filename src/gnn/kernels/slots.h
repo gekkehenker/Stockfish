@@ -143,6 +143,26 @@ static inline V repeat(const void* p) {
     return v;
 #endif
 }
+// Two rows of bytes p and q on the numbers of 16 bits x (the low halves of their lanes) and y (the high ones): x += p + q with signs 1, x += p - q with
+// signs 0xFF01. An ARM processor has instructions for just that
+static inline void addRows(V& x, V& y, V p, V q, [[maybe_unused]] V plus) {
+#ifdef __aarch64__
+    const auto add = [](__m128i& to, uint16x8_t by) __attribute__((always_inline)) { to = vreinterpretq_u8_u16(vaddq_u16(vreinterpretq_u16_u8(to), by)); };
+    add(x.a, vaddl_u8(vget_low_u8(p.a), vget_low_u8(q.a))), add(x.b, vaddl_u8(vget_low_u8(p.b), vget_low_u8(q.b)));
+    add(y.a, vaddl_high_u8(p.a, q.a)), add(y.b, vaddl_high_u8(p.b, q.b));
+#else
+    x = add16(x, maddubs(low8(p, q), plus)), y = add16(y, maddubs(high8(p, q), plus));
+#endif
+}
+static inline void addRowLessRow(V& x, V& y, V p, V q, [[maybe_unused]] V plusMinus) {
+#ifdef __aarch64__
+    const auto add = [](__m128i& to, uint16x8_t by) __attribute__((always_inline)) { to = vreinterpretq_u8_u16(vaddq_u16(vreinterpretq_u16_u8(to), by)); };
+    add(x.a, vsubl_u8(vget_low_u8(p.a), vget_low_u8(q.a))), add(x.b, vsubl_u8(vget_low_u8(p.b), vget_low_u8(q.b)));
+    add(y.a, vsubl_high_u8(p.a, q.a)), add(y.b, vsubl_high_u8(p.b, q.b));
+#else
+    x = add16(x, maddubs(low8(p, q), plusMinus)), y = add16(y, maddubs(high8(p, q), plusMinus));
+#endif
+}
 #if ZMM
 // sixteen bytes in every quarter. Clang would make four reads of four bytes out of this and the shuffles behind it
 static inline V fourTimes(const void* p) {
@@ -453,6 +473,9 @@ static constexpr Moves Move;
 // What a bishop, rook or queen attacks along a line: subtract twice its bit from the pieces on the line, also with all bits in reverse order.
 // No large tables that push other things out of the cache
 template <class T> static inline T reversed(T x) { // the bits of every number of 64 bits in reverse order
+#ifdef __aarch64__
+    return {vrev64q_u8(vrbitq_u8(x.a)), vrev64q_u8(vrbitq_u8(x.b))};
+#else
     const __m256i bytes = _mm256_setr_epi8(7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8);
 #ifndef __GFNI__
     const __m256i four = _mm256_set1_epi8(15), high = _mm256_setr_epi8(0, 128 - 256, 64, 192 - 256, 32, 160 - 256, 96, 224 - 256, 16, 144 - 256, 80, 208 - 256, 48, 176 - 256, 112, 240 - 256, 0, 128 - 256, 64, 192 - 256, 32, 160 - 256, 96, 224 - 256, 16, 144 - 256, 80, 208 - 256, 48, 176 - 256, 112, 240 - 256);
@@ -477,6 +500,7 @@ template <class T> static inline T reversed(T x) { // the bits of every number o
         return _mm256_or_si256(_mm256_shuffle_epi8(high, _mm256_and_si256(x, four)), _mm256_shuffle_epi8(low, _mm256_and_si256(_mm256_srli_epi16(x, 4), four)));
 #endif
     }
+#endif
 }
 static inline __m256i along(__m256i line, __m256i squares, __m256i occ) {
     const __m256i on = _mm256_and_si256(occ, line), twice = _mm256_sllv_epi64(_mm256_set1_epi64x(2), squares), back = _mm256_srlv_epi64(_mm256_set1_epi64x((long long)(1ull << 63)), squares);
@@ -1072,8 +1096,13 @@ static inline __m128i besidePair(__m128i x) { return or2(and2(_mm_add_epi64(x, x
 static inline __m256i cat(__m128i a, __m128i b) { return _mm256_inserti128_si256(_mm256_castsi128_si256(a), b, 1); }
 static inline int nothing(__m256i x) { return _mm256_movemask_pd(_mm256_castsi256_pd(_mm256_cmpeq_epi64(x, _mm256_setzero_si256()))); } // which of the four numbers are zero
 static inline __m256i counts(__m256i x) { // of the bits of four numbers
+#ifdef __aarch64__
+    const auto two = [](__m128i v) { return vreinterpretq_u8_u64(vpaddlq_u32(vpaddlq_u16(vpaddlq_u8(vcntq_u8(v))))); };
+    return {two(x.a), two(x.b)};
+#else
     const __m256i table = _mm256_setr_epi8(0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4), four = _mm256_set1_epi8(15);
     return _mm256_sad_epu8(_mm256_add_epi8(_mm256_shuffle_epi8(table, _mm256_and_si256(x, four)), _mm256_shuffle_epi8(table, _mm256_and_si256(_mm256_srli_epi16(x, 4), four))), _mm256_setzero_si256());
+#endif
 }
 static inline void allFacts(const State1& S, const Board& P, int stm, Facts& X) {
     const u64(*const L)[4] = Move.lines;
@@ -1267,10 +1296,10 @@ static inline const i16* raceOf(const Weights& N, const State1& S, const Facts& 
 // ---- one move
 template <int NO> static inline void oneRow(V& x, V& y, const u8* in, const u8* out, const u8* out2, int g, const Steady& C) { // plus in, minus out, minus out2
     const V p = load(in + g * B), q = load(out + g * B), plusMinus = C.plusMinus;
-    x = add16(x, maddubs(low8(p, q), plusMinus)), y = add16(y, maddubs(high8(p, q), plusMinus));
+    addRowLessRow(x, y, p, q, plusMinus);
     if (NO > 1) {
         const V z = load(out2 + g * B); // every number of a row is 128 too much
-        x = add16(x, maddubs(low8(all8(-128), z), plusMinus)), y = add16(y, maddubs(high8(all8(-128), z), plusMinus));
+        addRowLessRow(x, y, all8(-128), z, plusMinus);
     }
 }
 template <int NI, int NO> static inline void changed(V& x, V& y, const u8* in, const u8* out, const u8* in2, const u8* out2, int g, const Steady& C) { // the rows that come and go
@@ -1388,7 +1417,7 @@ static inline void fresh(const Task& T, u32 which) {
 #pragma GCC unroll 4
                         for (int g = 0; g < Block; g++) {
                             const V p = load(a + (from + g) * B), q = load(b + (from + g) * B);
-                            x[g] = add16(x[g], maddubs(low8(p, q), plus)), y[g] = add16(y[g], maddubs(high8(p, q), plus));
+                            addRows(x[g], y[g], p, q, plus);
                         }
                     }
 #pragma GCC unroll 4
@@ -1664,7 +1693,8 @@ static inline Rows begin(const Weights& N, const State1& P, State1& S, const Net
 #pragma GCC unroll 8
             for (int g = 0; g < G; g++) {
                 const V p = load(a + g * B), q = load(b + g * B), one = all16(short(0xFF01));
-                x[g] = add16(load(P.A[c] + g * Half), maddubs(low8(p, q), one)), x[G + g] = add16(load(P.A[c] + W + g * Half), maddubs(high8(p, q), one));
+                x[g] = load(P.A[c] + g * Half), x[G + g] = load(P.A[c] + W + g * Half);
+                addRowLessRow(x[g], x[G + g], p, q, one);
             }
         } else
 #pragma GCC unroll 8
@@ -1720,6 +1750,16 @@ static inline void refresh(const Weights& N, State1& S) { // sq and kind are the
 // ---- output layers
 // The groups of four bytes that are not all zero
 #if !ZMM && !SIGNED
+#ifndef __BMI2__
+static constexpr struct Lists { // the places of the bits of 8 bits, one behind the other
+    alignas(64) u8 at[256][8];
+    constexpr Lists() : at() {
+        for (int m = 0; m < 256; m++)
+            for (int k = 0, n = 0; k < 8; k++)
+                if (m >> k & 1) at[m][n++] = u8(k);
+    }
+} PlacesOfBits;
+#endif
 static inline int notZero(const i8* x, int groups, u16* list) { // their numbers
     int n = 0;
     const __m256i zero = _mm256_setzero_si256();
@@ -1730,7 +1770,8 @@ static inline int notZero(const i8* x, int groups, u16* list) { // their numbers
         _mm_storeu_si128((__m128i*)(list + n), _mm_add_epi16(_mm_cvtepu8_epi16(_mm_cvtsi64_si128((long long)bytes)), _mm_set1_epi16(short(k))));
         n += __builtin_popcount(on);
 #else
-        for (u32 m = on; m; m &= m - 1) list[n++] = u16(k + __builtin_ctz(m));
+        _mm_storeu_si128((__m128i*)(list + n), _mm_add_epi16(_mm_cvtepu8_epi16(_mm_loadl_epi64((const __m128i*)PlacesOfBits.at[on])), _mm_set1_epi16(short(k))));
+        n += __builtin_popcount(on);
 #endif
     }
     return n;
