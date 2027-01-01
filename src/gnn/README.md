@@ -34,6 +34,12 @@ make -j build ARCH=native COMP=clang NET=nnue          # Stockfish with its own 
 The branch `pairnet` of https://github.com/gekkehenker/nnue-pytorch trains both nets (`docs/pairnet.md` there), and the branch `pairnet` of
 https://github.com/gekkehenker/nettest has recipes that train a net and test it with this engine. Their `.nnue` files go into `EvalFile`.
 
+## Net files
+
+A net file holds the integers that the engine calculates with, most of them in 8 bits and some in 16: 3.0 MB for `pairnet19` and 4.5 MB for
+`pairnet19w`. `gnn/compact.h` describes the format and reads it. The engine also reads files with 32-bit floats, seven times as large, which
+older tools wrote. It rounds those when it loads them, so both give exactly the same scores.
+
 ## Options
 
 - `EvalFile`: another net of the same kind. The environment variable `NET_FILE` changes the default.
@@ -47,6 +53,7 @@ https://github.com/gekkehenker/nettest has recipes that train a net and test it 
 - `gnn/kernels/`: the arithmetic of the net. `slots.h` is the fast code, its first lines say how it works. `looped.h` and `facts.h` are the
   older code from the repository `chess-transformer-eval`, which reads the net's file and is what `NET_CHECK` compares with. The interface
   is `net_api.h`. `neon.h` has the x86 instructions they use, for ARM processors. To take over a faster version, copy the files and check that `bench` still gives the same number of nodes.
+- `gnn/compact.h`: reads the net files.
 - Changes elsewhere, all of them only with a graph net: the names of the options and the loading in `engine.cpp`, no lists of threats
   for NNUE in `Position::do_move`, a few lines in `Makefile`, `scripts/gnn_net.sh`.
 
@@ -68,8 +75,8 @@ need other labels before a net can learn from them.
 
 ## License
 
-- The code of the net, which is `gnn/kernels/` and `gnn/record.h`, is under the GNU Affero General Public License, version 3: see
-  `gnn/LICENSE`. Who lets others use a changed version over a network must offer them the source code too.
+- The code of the net, which is `gnn/kernels/`, `gnn/compact.h` and `gnn/record.h`, is under the GNU Affero General Public License,
+  version 3: see `gnn/LICENSE`. Who lets others use a changed version over a network must offer them the source code too.
 - Everything else stays under Stockfish's own license, the GNU General Public License, version 3 or later. That includes `gnn/network.h` and
   `gnn/network.cpp`, which contain parts of Stockfish.
 - Section 13 of both licenses allows the two in one program. The rule about use over a network then holds for the whole program.

@@ -48,6 +48,7 @@
 #include "../position.h"
 #include "../uci.h"
 #include "../ucioption.h"
+#include "compact.h"
 #include "kernels/net_api.h"
 #ifdef NET_RECORD
     #include "record.h"
@@ -132,7 +133,13 @@ NetMove move_of(const DirtyPiece& d) {
 
 // Hands a net to the kernels. Returns its number, or 0 if it is not a net of the right kind.
 usize take(const char* data, usize bytes) {
-    if (const char* error = net_load_memory(data, bytes))
+    std::vector<char> floats;
+    const bool        compact = Compact::is_compact(data, bytes);
+    if (compact)
+        floats = Compact::expand(data, bytes);  // the kernels turn them into the same integers again
+
+    if (const char* error = compact ? net_load_memory(floats.data(), floats.size())
+                                    : net_load_memory(data, bytes))
     {
         sync_cout << "info string " << error << sync_endl;
         return 0;
