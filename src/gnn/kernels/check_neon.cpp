@@ -1,3 +1,6 @@
+// Copyright (C) 2026-2027 gekkehenker
+// This file is free software under the GNU Affero General Public License, version 3 (see src/gnn/LICENSE). It comes without any warranty.
+// SPDX-License-Identifier: AGPL-3.0-only
 // Whether neon.h does the same as the instructions of an x86 processor. Prints one number per instruction, made of its results for the same random
 // inputs, so build it for both kinds of processors and compare what they print:
 //   clang++ -std=c++20 -O2 -march=native check_neon.cpp -o check_x86 && ./check_x86 > x86.txt

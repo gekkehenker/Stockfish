@@ -1,3 +1,6 @@
+// Copyright (C) 2026-2027 gekkehenker
+// This file is free software under the GNU Affero General Public License, version 3 (see src/gnn/LICENSE). It comes without any warranty.
+// SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 // Shared by all nets: integer types, feature indices, quantisation helpers.
 #include "net_state.h"

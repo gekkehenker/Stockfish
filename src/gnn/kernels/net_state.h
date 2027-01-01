@@ -1,3 +1,6 @@
+// Copyright (C) 2026-2027 gekkehenker
+// This file is free software under the GNU Affero General Public License, version 3 (see src/gnn/LICENSE). It comes without any warranty.
+// SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 // Per-position state of the net, kept inside Stockfish's StateInfo. Included by the engine and by the kernels.
 // NET_KIND is the number in the .net file: 0 edge net, 6 plain NNUE, 7 looped transformer (2 loops, shared map), 9 same with 3

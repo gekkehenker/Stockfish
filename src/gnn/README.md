@@ -65,3 +65,11 @@ To take over a newer Stockfish: merge its `master` into this branch. Conflicts c
 file in the environment variable `NET_RECORD_OUT`. It works with any number of threads. The format is that of the `.bin` files in
 `chess-transformer-eval`, where `scripts/search_positions.sh` uses it. The scores in the file are those of the net itself, so the positions
 need other labels before a net can learn from them.
+
+## License
+
+- The code of the net, which is `gnn/kernels/` and `gnn/record.h`, is under the GNU Affero General Public License, version 3: see
+  `gnn/LICENSE`. Who lets others use a changed version over a network must offer them the source code too.
+- Everything else stays under Stockfish's own license, the GNU General Public License, version 3 or later. That includes `gnn/network.h` and
+  `gnn/network.cpp`, which contain parts of Stockfish.
+- Section 13 of both licenses allows the two in one program. The rule about use over a network then holds for the whole program.

@@ -1,3 +1,6 @@
+// Copyright (C) 2026-2027 gekkehenker
+// This file is free software under the GNU Affero General Public License, version 3 (see src/gnn/LICENSE). It comes without any warranty.
+// SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 // The only functions the engine uses. The kernels are compiled separately with Clang (GCC spills registers in the hot loops).
 // All scores are integers from the side to move's view, 8064 per logit.

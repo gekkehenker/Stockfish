@@ -1,3 +1,6 @@
+// Copyright (C) 2026-2027 gekkehenker
+// This file is free software under the GNU Affero General Public License, version 3 (see src/gnn/LICENSE). It comes without any warranty.
+// SPDX-License-Identifier: AGPL-3.0-only
 // The rows that tell a piece what happens around it on the board, see trainer/facts.h for what each part (bit of NET_FACTS) means.
 // Everything is worked out for all pieces of a side at once, as sets of squares, right before the score. Included by looped.h.
 constexpr u64 NotA = 0xFEFEFEFEFEFEFEFE, NotH = 0x7F7F7F7F7F7F7F7F;
