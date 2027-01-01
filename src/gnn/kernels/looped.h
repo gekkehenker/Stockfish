@@ -1,3 +1,6 @@
+// Copyright (C) 2026-2027 gekkehenker
+// This file is free software under the GNU Affero General Public License, version 3 (see src/gnn/LICENSE). It comes without any warranty.
+// SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 // Looped edge transformer. Tokens = pieces. int8/int16, AVX-512 VNNI. See docs/DESIGN.md.
 //   embedding  Y_i = b[own(i)] + A[colour(i)] + sum over links e[key(j)][r]      channels: gate GT | query 8x8 | key 8x8

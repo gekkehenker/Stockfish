@@ -1,3 +1,6 @@
+// Copyright (C) 2026-2027 gekkehenker
+// This file is free software under the GNU Affero General Public License, version 3 (see src/gnn/LICENSE). It comes without any warranty.
+// SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 // The instructions of x86 that the kernels use, for ARM processors (ARMv8 with 64 bits: Neoverse, Apple). Included by common.h in the place of immintrin.h.
 // A vector of 256 bits is two registers here. The kernels then take the way of a processor with AVX2 and VNNI, and avx2.h makes the rest out of these.

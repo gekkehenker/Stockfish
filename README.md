@@ -120,6 +120,10 @@ where the source code can be found) to generate the exact binary you are
 distributing. If you make any changes to the source code, these changes must
 also be made available under GPL v3.
 
+In this fork, the code of the graph net (`src/gnn/kernels/` and `src/gnn/record.h`)
+is under the [GNU Affero General Public License version 3](src/gnn/LICENSE) instead,
+see [src/gnn/README.md](src/gnn/README.md#license).
+
 ## Acknowledgements
 
 Stockfish uses neural networks trained on [data provided by the Leela Chess Zero

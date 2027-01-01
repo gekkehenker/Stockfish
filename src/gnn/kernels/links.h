@@ -1,3 +1,6 @@
+// Copyright (C) 2026-2027 gekkehenker
+// This file is free software under the GNU Affero General Public License, version 3 (see src/gnn/LICENSE). It comes without any warranty.
+// SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 // Incremental update of the piece states, shared by the edge net and the transformer. Every piece has a row of i16 channels =
 // square vector + one i8 link vector per link. After a move only a few pieces have other links than before. The others do not copy

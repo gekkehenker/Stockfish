@@ -1,3 +1,6 @@
+// Copyright (C) 2026-2027 gekkehenker
+// This file is free software under the GNU Affero General Public License, version 3 (see src/gnn/LICENSE). It comes without any warranty.
+// SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 // One copy of the net in memory for all engines that play with the same one. Sixteen engines in a match otherwise fill the L3 cache of a
 // processor with sixteen copies of the same weights. An engine first builds its own copy, so any doubt ends with that one in use.
