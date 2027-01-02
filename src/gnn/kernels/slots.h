@@ -64,7 +64,6 @@ static inline V madd(V a, V b) { return _mm512_madd_epi16(a, b); }
 static inline V abs16(V a) { return _mm512_abs_epi16(a); }
 static inline V minu16(V a, V b) { return _mm512_min_epu16(a, b); }
 static inline V mullo16(V a, V b) { return _mm512_mullo_epi16(a, b); }
-static inline V mulhiu16(V a, V b) { return _mm512_mulhi_epu16(a, b); }
 static inline V sarBy16(V a, __m128i n) { return _mm512_sra_epi16(a, n); }
 static inline i32 total(V a) { return _mm512_reduce_add_epi32(a); }
 #else
@@ -104,7 +103,6 @@ static inline V madd(V a, V b) { return _mm256_madd_epi16(a, b); }
 static inline V abs16(V a) { return _mm256_abs_epi16(a); }
 static inline V minu16(V a, V b) { return _mm256_min_epu16(a, b); }
 static inline V mullo16(V a, V b) { return _mm256_mullo_epi16(a, b); }
-static inline V mulhiu16(V a, V b) { return _mm256_mulhi_epu16(a, b); }
 static inline V sarBy16(V a, __m128i n) { return _mm256_sra_epi16(a, n); }
 static inline i32 total(V a) {
     __m128i x = _mm_add_epi32(_mm256_castsi256_si128(a), _mm256_extracti128_si256(a, 1));
@@ -305,6 +303,7 @@ struct Weights {
 #if TURN
     alignas(64) u8 turn[12][Pack];
 #endif
+    alignas(64) i16 steps[12][W]; // what the sums of a pool are multiplied with to become inputs, see QHead::steps
     int place[12][W]; // where channel k of the net goes among the inputs of a pool
     unsigned number = 0;
     int order[W]; // The channels in another order than in the net, see betterOrder(): channel k of the net is number order[k] here
@@ -347,6 +346,8 @@ struct Weights {
 #if ZMM
         memset(one8, TooWide, sizeof one8), memset(two8, TooWide, sizeof two8), memset(three8, TooWide, sizeof three8);
 #endif
+        for (int p = 0; p < 12; p++)
+            for (int k = 0; k < W; k++) steps[p][order[k]] = N.h.steps[p * W + k];
         for (int k = 0; k < GT; k++) {
             for (int r = 0; r < 384; r++) own[r][at(k)] = i16(N.b[r][k] + (k < W ? 16256 : 0)); // see Bias1
             for (int r = 0; r < 768; r++) side[r][at(k)] = N.v[r][k];
@@ -1581,7 +1582,7 @@ template <int NI, int NO> static inline V everyone(const Task& T, const Board& Q
 #if SIGNED
     const u8* const plus = N.plus[(__builtin_popcount(all) - 1) / 4];
 #endif
-    const auto pool = [&](i64 k, const char* side, auto pawns) __attribute__((always_inline)) {
+    const auto pool = [&](i64 k, const char* side) __attribute__((always_inline)) {
         V s[G];
 #pragma GCC unroll 8
         for (int g = 0; g < G; g++) s[g] = all16(0);
@@ -1603,8 +1604,8 @@ template <int NI, int NO> static inline V everyone(const Task& T, const Board& Q
                 s[g] = add16(s[g], product(x, load(A + g * Half), add16(y, load(A + W + g * Half)), C));
             }
         }
-        // the inputs of the output layers, 0 for a pool without a piece. There can be eight pawns
-        const auto rd = [&](int g) __attribute__((always_inline)) { return pawns() ? sar16<3>(adds16(s[g], all16(4))) : sar16<2>(adds16(s[g], all16(2))); };
+        // the inputs of the output layers, 0 for a pool without a piece
+        const auto rd = [&](int g) __attribute__((always_inline)) { return mulhrs(s[g], load(N.steps[k] + g * Half)); };
         V v[Pack / B];
 #pragma GCC unroll 4
         for (int g = 0; g < G; g += 2) v[g / 2] = max8(packs(rd(g), g + 1 < G ? rd(g + 1) : all16(0)), all8(-127));
@@ -1628,8 +1629,8 @@ template <int NI, int NO> static inline V everyone(const Task& T, const Board& Q
 #pragma GCC unroll 2
     for (int c = 0; c < 2; c++) {
         const char* const side = (const char*)S.A[c ^ stm];
-        pool(6 * c, side, std::true_type());
-        for (i64 k = 6 * c + 1; k < 6 * c + 6; k++) pool(k, side, std::false_type());
+        pool(6 * c, side); // the pawns
+        for (i64 k = 6 * c + 1; k < 6 * c + 6; k++) pool(k, side);
     }
     return add32(sum, sum2); // numbers with the sum of 128 times all inputs
 }
@@ -1890,7 +1891,7 @@ static inline i32 output(const Weights& N, const State1& S, Inputs& X, const V s
 #pragma GCC unroll 2
     for (int r = 0; r < R / 2; r++) {
         const V v = packs32(s[2 * r], s[2 * r + 1]), ab = minu16(abs16(v), most);
-        h[r] = min16(max16(v, all16(0)), most), q[r] = mulhiu16(mullo16(ab, ab), all16(4 * 130));
+        h[r] = min16(max16(v, all16(0)), most), q[r] = mulhrs(mullo16(ab, ab), all16(2 * 130));
     }
 #if !ZMM
     if (R == 2) store(y, packus(h[0], q[0]));

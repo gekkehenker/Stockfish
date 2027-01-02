@@ -21,7 +21,7 @@ make -j build ARCH=native COMP=clang NET=nnue          # Stockfish with its own 
 - `profile-build` instead of `build` works too and is faster: 4 to 5% on a Ryzen 9955HX with `COMP=mingw`.
 - The net is part of the program. `make` takes it from the branch `nets` of this repository, so that the branches with code stay small.
 - Processors: AVX-512 with VNNI, AVX2 with BMI2 (`ARCH=x86-64-bmi2` or `x86-64-avxvnni`), or ARM with 64 bits (`armv8` or
-  `armv8-dotprod`). All give the same scores and nodes: `bench 16 1 13` is 3223955 for `pairnet19` and 2941666 for `pairnet19w`.
+  `armv8-dotprod`). All give the same scores and nodes: `bench 16 1 13` is 2386117 for `pairnet19` and 2551435 for `pairnet19w`.
 - `ARCH=native` on an ARM server such as a Grace also uses the I8MM instructions. The ARM build is tested in an emulator only, so its speed
   is not known.
 - Windows: in an MSYS2 UCRT64 shell (not Git Bash) `COMP=mingw` instead of `COMP=clang`, with the packages gcc, clang and git. `COMP=clang`
@@ -39,6 +39,10 @@ https://github.com/gekkehenker/nettest has recipes that train a net and test it 
 A net file holds the integers that the engine calculates with, most of them in 8 bits and some in 16: 3.0 MB for `pairnet19` and 4.5 MB for
 `pairnet19w`. `gnn/compact.h` describes the format and reads it. The engine also reads files with 32-bit floats, seven times as large, which
 older tools wrote. It rounds those when it loads them, so both give exactly the same scores.
+
+The last part of a file says in which steps each input of the output net is rounded to 8 bits. The trainer chooses them as fine as the
+largest values allow (`steps` in `gnn/kernels/head.h`). Files from before 2 January 2027 have no such part, and then all inputs get the same
+coarse steps, as they had when those nets were made.
 
 ## Options
 

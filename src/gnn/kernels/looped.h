@@ -172,7 +172,7 @@ struct Net {
             f += 6 * 225 * 8;
         }
         loadPsqt(f, psq);
-        h.load(f, 31.5f * (1 << NET_FINE), NET_RANGE ? 8 : 4, NET_RANGE ? IN / 12 : 0); // there can be eight pawns, so signedToHead halves their sums
+        h.load(f, 31.5f * (1 << NET_FINE), NET_RANGE ? 8 : 4, NET_RANGE ? IN / 12 : 0); // there can be eight pawns, so their steps are twice as large if the file says nothing else
         if (NET_DIRECT) h.loadDirect(f); // in slots that other kinds do not use
         if (NET_PAIR || NET_OWN3 || NET_OWNALL || NET_KINGS || NET_DIST) f += 128 + 128 + 256 * 32 + 256 + 256 + 8; // a head that is not used
         if (NET_DEEP) h.loadDeep(f), f += 8 * 32 * (h.MORE + 2);
@@ -799,8 +799,9 @@ static inline __m512i product(__m512i a, __m512i b) {
     b = _mm512_min_epi16(_mm512_max_epi16(b, _mm512_set1_epi16(-ONE * NET_RANGE)), _mm512_set1_epi16(ONE * NET_RANGE));
     return _mm512_mulhrs_epi16(_mm512_slli_epi16(a, 7), _mm512_slli_epi16(b, ONE == 127 ? 1 + NET_BITS : NET_BITS - 1));
 }
-static inline void sumsToHead(const i16* p, u8* x) { // of one side
-    if (NET_RANGE) signedToHead(p, x, IN / 2);
+static inline void sumsToHead(const Net& N, const i16* p, u8* x, int side) { // 0: the side to move
+    x += side * IN / 2;
+    if (NET_RANGE) signedToHead(p, x, IN / 2, N.h.steps + side * IN / 2);
     else poolToHead(p, x, IN / 2);
 }
 #if NET_SINGLE && !NET_LINKS
@@ -1119,7 +1120,7 @@ static inline i32 reusedOut(const Net& N, const State& S, int stm, i16* poolOut 
         secondRound(N, S, pool);
 #endif
         alignas(64) u8 xx[IN];
-        for (int c = 0; c < 2; c++) sumsToHead(pool[c ^ stm][0], xx + c * IN / 2);
+        for (int c = 0; c < 2; c++) sumsToHead(N, pool[c ^ stm][0], xx, c);
         return N.h.run<NET_DIRECT>(xx, (__builtin_popcountll(S.occ) - 1) / 4) + (stm ? -S.material : S.material) / 2;
     }
 #endif
@@ -1131,7 +1132,7 @@ static inline i32 reusedOut(const Net& N, const State& S, int stm, i16* poolOut 
         factsOfSome(N, S, stm, sums.v);
 #endif
         alignas(64) u8 xx[IN];
-        for (int c = 0; c < 2; c++) sumsToHead(sums.v[c ^ stm][0], xx + c * IN / 2);
+        for (int c = 0; c < 2; c++) sumsToHead(N, sums.v[c ^ stm][0], xx, c);
 #ifdef NET_TEMPO // test: only this part (percent) of what the side to move is worth goes into the score
         alignas(64) u8 yy[IN];
         memcpy(yy, xx + IN / 2, IN / 2), memcpy(yy + IN / 2, xx, IN / 2);
@@ -1155,7 +1156,7 @@ static inline i32 reusedOut(const Net& N, const State& S, int stm, i16* poolOut 
 #endif
     if (poolOut) memcpy(poolOut, pool, sizeof pool);
     alignas(64) u8 xx[IN];
-    for (int c = 0; c < 2; c++) sumsToHead(pool[c][0], xx + c * IN / 2);
+    for (int c = 0; c < 2; c++) sumsToHead(N, pool[c][0], xx, c);
 #ifdef NET_TEMPO
     alignas(64) u8 yy[IN];
     memcpy(yy, xx + IN / 2, IN / 2), memcpy(yy + IN / 2, xx, IN / 2);

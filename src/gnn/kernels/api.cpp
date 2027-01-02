@@ -43,6 +43,10 @@ const char* net_load_memory(const void* data, size_t bytes) {
         return error;
     }
     const float *f = (const float*)((const char*)data + 4), *stop = f + (bytes - 4) / 4;
+#if NET_SLOTS
+    HeadScales = nullptr;
+    if (stop - f > net::IN && stop[-1] == 20270101.f) HeadScales = stop - 1 - net::IN, stop -= net::IN + 1; // behind everything else, and then this mark
+#endif
     static Loaded* own; // of this process
     if (!own) own = (Loaded*)operator new(sizeof(Loaded), std::align_val_t(4096));
     memset((void*)own, 0, sizeof *own), new (own) Loaded(); // with zeros everywhere, or copies of the same net could differ in unused bytes
