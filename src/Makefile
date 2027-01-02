@@ -106,9 +106,9 @@ ifneq ($(NET),nnue)
 	HEADERS += gnn/network.h gnn/compact.h $(wildcard gnn/kernels/*.h)
 	SOURCE_DIRS := gnn gnn/kernels $(SOURCE_DIRS)
 	NET_KIND_pairnet19 = 518
-	NET_FILE_pairnet19 = pairnet19-f3f4a810612f.net
+	NET_FILE_pairnet19 = pairnet19-ea03f30780b7.net
 	NET_KIND_pairnet19w = 528
-	NET_FILE_pairnet19w = pairnet19w-cfc1ee6f7f6e.net
+	NET_FILE_pairnet19w = pairnet19w-75a13c84da9f.net
 	NET_DEFAULT := $(NET_FILE_$(NET))
 	ifeq ($(NET_DEFAULT),)
         $(error Unknown net NET=$(NET). Choose pairnet19, pairnet19w or nnue)

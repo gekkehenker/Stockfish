@@ -107,13 +107,10 @@ static inline void poolToHead(const i16* p, u8* x, int n) {
     for (int i = 0; i < n; i += 64)
         _mm512_store_si512(x + i, _mm512_permutexvar_epi64(fix, _mm512_packus_epi16(rd(p + i), rd(p + i + 32))));
 }
-// The same from -127 to 127 for one side. Pawns, the first 64 channels, at half the scale: there can be eight of them
-static inline void signedToHead(const i16* p, u8* x, int n) {
+// The same from -127 to 127 for one side. Every input has steps of its own, see QHead::steps
+static inline void signedToHead(const i16* p, u8* x, int n, const i16* steps) {
     const __m512i least = _mm512_set1_epi16(-127), fix = _mm512_setr_epi64(0, 2, 4, 6, 1, 3, 5, 7);
-    auto rd = [&](int i) {
-        const int by = (i < n / 6 ? 3 : 2) - NET_FINE + NET_BITS; // pawns first
-        return _mm512_max_epi16(_mm512_srai_epi16(_mm512_adds_epi16(_mm512_load_si512(p + i), _mm512_set1_epi16(1 << by >> 1)), by), least);
-    };
+    auto rd = [&](int i) { return _mm512_max_epi16(_mm512_mulhrs_epi16(_mm512_load_si512(p + i), _mm512_load_si512(steps + i)), least); };
     for (int i = 0; i < n; i += 64) {
         _mm512_store_si512(x + i, _mm512_permutexvar_epi64(fix, _mm512_packs_epi16(rd(i), rd(i + 32))));
     }

@@ -9,8 +9,13 @@
 // the +-2 that fit at scale 64, and cutting those off cost the 2-billion nets 0.1 to 0.3 in error. The weights of the last layer stay at
 // scale 64 but have 16 bits: they reach 4 after 1 billion positions, and 8 bits cut everything above 1.98 off.
 // SIGNED: the inputs go from -127 to 127. The weights are then stored +128, because the instruction wants one unsigned factor.
+// Every input then has steps of its own, as small as its largest values allow: long training makes most of the values so small that the same
+// steps for all of them are too coarse.
 // L1 is 16, 32 or 48. DEEP: a third layer of 32 neurons sees the results of the first two, and both the second and the third go into the score.
+inline const float* HeadScales = nullptr; // what 1.0 is for every input, if the net file says so. Else 63, and 31.5 for the pawns
 template <int IN, bool SIGNED = false, int L1 = 16, bool DEEP = false> struct QHead {
+    static constexpr int SUM = NET_ONE * NET_ONE >> ((NET_ONE == 127 ? 7 : 9) - NET_BITS); // 1.0 in the sums that become inputs
+    alignas(64) int16_t steps[IN]; // what they are multiplied with for that, 1.0 = 32768
     static constexpr int K = L1 / 16; // registers for the first layer
     alignas(64) int8_t l1[8][IN / 4][4 * L1];
     alignas(64) int32_t l1b[8][L1];
@@ -37,6 +42,11 @@ template <int IN, bool SIGNED = false, int L1 = 16, bool DEEP = false> struct QH
     }
     // xs: scale of the inputs. The first "half" inputs of each side come in at half that scale
     void load(const float*& f, float xs, int shift, int half = 0) {
+        float times[IN]; // what the steps of an input are larger than 1 / xs
+        for (int i = 0; i < IN; i++) {
+            times[i] = SIGNED && HeadScales ? xs / HeadScales[i] : i % (IN / 2) < half ? 2 : 1;
+            steps[i] = int16_t(std::lrintf(std::min(32767.f, 32768.f * xs / (times[i] * SUM))));
+        }
         const float* aw = f;
         f += 8L * L1 * IN;
         const float* ab = f;
@@ -52,7 +62,7 @@ template <int IN, bool SIGNED = false, int L1 = 16, bool DEEP = false> struct QH
         for (int B = 0; B < 8; B++) {
             for (int o = 0; o < L1; o++) {
                 float row[IN];
-                for (int i = 0; i < IN; i++) row[i] = aw[(B * L1 + o) * (long)IN + i] * (i % (IN / 2) < half ? 2 : 1);
+                for (int i = 0; i < IN; i++) row[i] = aw[(B * L1 + o) * (long)IN + i] * times[i];
                 const int s = bestShift(row, IN, 126.f / xs, 0, shift + 1);
                 const float ws = 126.f * (1 << s) / xs;
                 s1[B][o] = s;

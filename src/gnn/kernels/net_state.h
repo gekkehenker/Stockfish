@@ -50,7 +50,7 @@
 #define NET_FINE NET_BIG // 1: the products go into the read-out in steps half as large, up to half the size
 #endif
 #ifndef NET_ROUND
-#define NET_ROUND 0 // bits: round instead of cut off in the first output layer, in the second one, in the squares of the first one
+#define NET_ROUND (NET_SPARSE ? 7 : 0) // bits: round instead of cut off in the first output layer, in the second one, in the squares of the first one
 #endif
 #define NET_RANGE (NET_KIND == 148 || NET_LINES || NET_BIG || NET_DEEP || NET_KIND == 126 || NET_KIND == 136 ? 2 : 0) // largest second factor, 0 = from 0 to 1
 #define NET_DIRECT (NET_KIND == 148 || NET_LINES || NET_BIG || NET_DEEP || NET_KIND == 126 || NET_KIND == 136) // the first output layer also adds straight to the score
